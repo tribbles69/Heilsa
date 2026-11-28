@@ -1,0 +1,16 @@
+// Cloudflare hosting for Heilsa, as Ironlog. Static files only, no Worker
+// code. Cloudflare's Git integration runs `npx wrangler deploy` on every push
+// to main. What gets published is the repo root minus .assetsignore, so the
+// build tools and docs never go online.
+{
+  "name": "heilsa",
+  "compatibility_date": "2026-11-28",
+  "assets": {
+    "directory": ".",
+    // Serve index.html as itself: the service worker precaches both ./ and
+    // ./index.html, and a redirected response breaks offline start-up.
+    "html_handling": "none",
+    // With "none", "/" has no file of its own; this serves index.html there.
+    "not_found_handling": "single-page-application"
+  }
+}
