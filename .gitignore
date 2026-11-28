@@ -1,0 +1,5 @@
+# Nothing personal in this public repo: real readings, photos or exports stay off GitHub
+r&d/private/
+node_modules/
+*.backup.json
+heilsa-backup-*.json
