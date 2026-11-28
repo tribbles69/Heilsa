@@ -1,0 +1,10 @@
+# Never published to Cloudflare: build tools, source data, docs, config.
+r&d/
+.git/
+.gitattributes
+.gitignore
+.assetsignore
+wrangler.jsonc
+CLAUDE.md
+README.md
+node_modules/

@@ -1,0 +1,11 @@
+/* Heilsa — its own colours and layout on top of Ironlog's stylesheet (app.css). */
+:root{
+  --accent:#2ec4a6;    /* Heilsa's teal, where Ironlog is orange */
+  --accent2:#5fd8c0;
+}
+.chip.accent{background:rgba(46,196,166,.14);color:var(--accent2);border-color:rgba(46,196,166,.3)}
+/* five tabs, no raised middle button */
+#nav{grid-template-columns:repeat(5,1fr)}
+#nav button[aria-current="page"]{color:var(--accent)}
+/* the chart's gradient fill points inside its own <svg> (see app.css) */
+.chart .area{fill:url(#gfade)}
