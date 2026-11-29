@@ -45,3 +45,12 @@ nothing is removed):
 - an Ironlog JSON export or Drive sync file: its `calipers`, `measures`, `bp`
   and `glucose`, plus units, sex, date of birth and glucose settings where
   Heilsa has none. Check-ins are not taken: they come through the Hub.
+- since 0.2.0, Ironlog's photos and clips file (Move to Health, Ironlog
+  0.102.0; its format is in Ironlog's `r&d/DATA.md`):
+  `{ app: "heilsa", kind: "media", photos: [{ id, date, pose, w, h, type, data }], clips: [{ id, date, kb, src, type, data }] }`,
+  `data` as base64. Photos go in as `heilsa.photo.<id>`, clips as
+  `heilsa.clip.<id>` (`src: "ironlog"`), each with its index entry. A photo
+  whose id is already here is skipped, and so is a clip for a day that already
+  has one. An item without an id, an ISO date, an image/ or video/ type and
+  data is left out. Each item is written as it goes, so a stop part-way keeps
+  what was written and a second run adds only the rest.

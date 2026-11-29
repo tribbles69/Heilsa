@@ -9,6 +9,11 @@ fixed). Technical detail belongs in the commit message, not here.
 
 ---
 
+## 0.2.0 — 29 Nov 2026
+- **New:** you can now bring in your progress photos and daily clips from Ironlog. In Ironlog (0.102.0 or later), go to Settings → Data → Move to Health and save the photos and clips file. Then in Heilsa, open Settings and choose Bring in from Ironlog, and pick that file. Nothing already on this phone is replaced. Running it twice doesn't double anything.
+- **Fixed:** the import summary says "1 caliper test" rather than "1 caliper tests".
+- **Changed:** the welcome sheet points to Ironlog's Move to Health.
+
 ## 0.1.0 — 28 Nov 2026
 - **New:** Heilsa, a body and health log that works next to Ironlog. Health tracking is moving here from Ironlog's Health tab.
 - **Weight:** log weigh-ins and see a 7-day average and 30-day change. Ironlog's check-in weights appear here too, once both apps are connected to Google Drive.
