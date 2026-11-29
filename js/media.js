@@ -139,6 +139,59 @@ export async function openPhotoCompare() {
   });
 }
 
+/* ---------------- bringing photos and clips in ---------------- */
+/* Ironlog's Move to Health media file (Ironlog 0.102.0, its r&d/DATA.md):
+   { app: "heilsa", kind: "media", photos: [{ id, date, pose, w, h, type, data }],
+     clips: [{ id, date, kb, src, type, data }] }, data as base64.
+   Nothing on this phone is replaced: a photo whose id is already here is
+   skipped, and so is a clip for a day that already has one (one a day). */
+const ISO = /^\d{4}-\d\d-\d\d$/;
+const okItem = (x, kind) => x && typeof x === 'object' && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id) && ISO.test(x.date)
+  && typeof x.data === 'string' && x.data.length > 0 && typeof x.type === 'string' && x.type.startsWith(kind + '/');
+export async function mediaPlan(m) {
+  const photos = (Array.isArray(m.photos) ? m.photos : []).filter(x => okItem(x, 'image'));
+  const clips = (Array.isArray(m.clips) ? m.clips : []).filter(x => okItem(x, 'video'));
+  const bad = (Array.isArray(m.photos) ? m.photos.length : 0) + (Array.isArray(m.clips) ? m.clips.length : 0) - photos.length - clips.length;
+  const haveP = new Set((await photoIndex()).map(p => p.id)), haveC = new Set((await clipIndex()).map(c => c.date));
+  const newP = photos.filter(p => !haveP.has(p.id));
+  const seen = new Set(), newC = [];
+  [...clips].sort((a, b) => a.date < b.date ? -1 : 1).forEach(c => { if (!haveC.has(c.date) && !seen.has(c.date)) { seen.add(c.date); newC.push(c); } });
+  return { photos: newP, clips: newC, already: photos.length - newP.length + clips.length - newC.length, bad };
+}
+function b64Blob(s, type) {
+  const bin = self.atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return new Blob([out], { type });
+}
+/* Writes each blob, then its index entry, one at a time: a stop part-way
+   leaves what was written readable, and running it again only adds the rest. */
+export async function importMedia(plan, onItem) {
+  const total = plan.photos.length + plan.clips.length;
+  let n = 0, photos = 0, clips = 0, failed = 0;
+  for (const p of plan.photos) {
+    try {
+      await idb('readwrite', st => st.put(b64Blob(p.data, p.type), 'heilsa.photo.' + p.id));
+      const idx = await photoIndex();
+      idx.push({ id: p.id, date: p.date, pose: PHOTO_POSES.some(x => x[0] === p.pose) ? p.pose : 'front', w: +p.w || 0, h: +p.h || 0 });
+      await idb('readwrite', st => st.put(JSON.stringify(idx), PHOTO_INDEX));
+      photos++;
+    } catch (e) { failed++; }
+    if (onItem) onItem(++n, total);
+  }
+  for (const c of plan.clips) {
+    try {
+      const blob = b64Blob(c.data, c.type);
+      await idb('readwrite', st => st.put(blob, 'heilsa.clip.' + c.id));
+      const idx = await clipIndex();
+      idx.push({ id: c.id, date: c.date, type: c.type, kb: Math.round(blob.size / 1024), src: 'ironlog' });
+      await idb('readwrite', st => st.put(JSON.stringify(idx), CLIP.index));
+      clips++;
+    } catch (e) { failed++; }
+    if (onItem) onItem(++n, total);
+  }
+  return { photos, clips, failed };
+}
+
 /* ---------------- the daily clip ---------------- */
 export const clipCan = () => !!(clipMime() && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype);
 export async function clipIndex() {

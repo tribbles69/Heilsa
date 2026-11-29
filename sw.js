@@ -2,7 +2,7 @@
    whenever the app files change. A cached file is never refreshed in place;
    new files arrive with a new worker, which the app applies when nothing is
    open (js/main.js). version.json always comes from the network. */
-const VERSION = 'heilsa-v1';
+const VERSION = 'heilsa-v2';
 
 const ASSETS = [
   './',

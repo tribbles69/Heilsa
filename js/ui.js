@@ -10,10 +10,10 @@ import { KEY, flush, idb, save } from './db.js';
 import { GOOGLE_CLIENT_ID, driveClientId, driveDisconnect, driveMeta, driveToken, driveTokenValid, setDriveMeta } from './drive.js';
 import { HUB_FILE, HUB_FOLDER, HUB_ITEMS, hubForget, hubMeta, hubShareOpts, hubSync } from './hub.js';
 import { applyImport, exportBackup, exportCsv, importSummaryHtml, readImport } from './io.js';
-import { a11yPass, chart, chartMulti, closeAllModals, closeModal, confirmDlg, go, modal, page, render, selectOnFocus, shell,
+import { Awake, a11yPass, chart, chartMulti, closeAllModals, closeModal, confirmDlg, go, modal, page, render, selectOnFocus, shell,
   toast } from './kit.js';
-import { openClipPick, openClipRecord, openClipTimelapse, openPhotoAdd, openPhotoCompare, paintClipStrip,
-  paintPhotos } from './media.js';
+import { importMedia, mediaPlan, openClipPick, openClipRecord, openClipTimelapse, openPhotoAdd, openPhotoCompare,
+  paintClipStrip, paintPhotos } from './media.js';
 import { DEFAULT_STATE, S, setState } from './state.js';
 import { GLU_CTX, GLU_DEFAULT_TARGETS, MGDL_PER_MMOL, bpBand, byWhen, gluBand, gluCtxName, gluLabel, gluShow, gluTargets,
   gluToMmol, gluUnit } from './vitals.js';
@@ -473,6 +473,7 @@ export function openBringIn() {
     if (!f) return;
     const r = readImport(await f.text());
     if (r.error) return toast(r.error);
+    if (r.kind === 'media') return openMediaIn(r.media);
     modal({
       title: r.kind === 'heilsa' ? 'Restore from a backup' : 'Bring in from Ironlog',
       body: importSummaryHtml(r),
@@ -488,11 +489,39 @@ export function openBringIn() {
   };
   file.click();
 }
+/* Ironlog's photos and clips file (Move to Health, Ironlog 0.102.0). */
+async function openMediaIn(m) {
+  const plan = await mediaPlan(m);
+  const n = plan.photos.length + plan.clips.length;
+  const pl = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  modal({
+    title: 'Bring in photos and clips',
+    body: `<p style="margin:0 0 8px">From Ironlog: ${n ? `${pl(plan.photos.length, 'photo')} and ${pl(plan.clips.length, 'clip')} to bring in.` : 'nothing new — they are all here already.'}</p>
+      ${plan.already ? `<p class="sub" style="margin:0 0 6px">${pl(plan.already, 'item')} already here (a photo with the same id, or a clip for a day that has one) will be left as they are.</p>` : ''}
+      ${plan.bad ? `<p class="sub" style="margin:0 0 6px">${pl(plan.bad, 'item')} couldn't be read and will be left out.</p>` : ''}
+      <p class="sub" style="margin:0">They stay on this phone, as always. Once they're in, you can delete the file.</p>
+      <div class="bar" style="margin-top:10px"><i id="miBar" style="width:0%"></i></div><div class="sub" id="miOut" style="margin-top:6px"></div>`,
+    foot: `<button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="miGo" ${n ? '' : 'disabled'}>Bring them in</button>`,
+    sticky: true,
+    onOpen: bg => {
+      $('#miGo', bg).onclick = async () => {
+        $('#miGo', bg).disabled = true;
+        Awake.hold('media');
+        try {
+          const r = await importMedia(plan, (i, t) => { $('#miBar', bg).style.width = `${(i / t * 100).toFixed(1)}%`; $('#miOut', bg).textContent = `${i} of ${t}…`; });
+          S.imports = [...(S.imports || []), { at: Date.now(), from: 'ironlog-media', counts: { photos: r.photos, clips: r.clips } }];
+          save(); closeAllModals(); go('photos');
+          toast(`${pl(r.photos, 'photo')} and ${pl(r.clips, 'clip')} brought in${r.failed ? ` · ${r.failed} couldn't be saved` : ''}`, r.failed ? '' : 'green');
+        } finally { Awake.release('media'); }
+      };
+    },
+  });
+}
 function openWelcome() {
   modal({
     title: 'Welcome to Heilsa',
     body: `<p style="margin:0 0 10px">Your bodyweight, body fat, measurements, progress photos, blood pressure and glucose, kept on this phone.</p>
-      <p class="sub" style="margin:0 0 10px">Coming from Ironlog? Bring your body data across: in Ironlog, Settings → Export JSON, then pick that file here. Your check-ins stay in Ironlog; Heilsa shows them once both apps are connected to Google Drive.</p>
+      <p class="sub" style="margin:0 0 10px">Coming from Ironlog? In Ironlog, Settings → Data → Move to Health saves your body data (and, if you like, your photos and clips) as files; pick them here. An Ironlog JSON export works too. Your check-ins stay in Ironlog; Heilsa shows them once both apps are connected to Google Drive.</p>
       <p class="sub" style="margin:0">Nothing is sent anywhere unless you connect your own Google Drive in Settings.</p>`,
     foot: '<button class="btn ghost" id="wcFresh">Start fresh</button><button class="btn primary" id="wcIn">Bring in from Ironlog</button>',
     onOpen: bg => {

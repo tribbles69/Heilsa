@@ -3,7 +3,7 @@
    the parity check (r&d/tools/parity.mjs). */
 import { S } from './state.js';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
 /* ---------------- utils ---------------- */
 export const $ = (s, r = document) => r.querySelector(s);

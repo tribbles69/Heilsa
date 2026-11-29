@@ -18,7 +18,10 @@ import { saveBlob } from './kit.js';
 import { DEFAULT_STATE, S } from './state.js';
 
 export const STORES = ['weighins', 'calipers', 'measures', 'bp', 'glucose'];
-export const STORE_NAMES = { weighins: 'weigh-ins', calipers: 'caliper tests', measures: 'measurement days', bp: 'blood pressure readings', glucose: 'glucose readings' };
+/* [one, many] */
+export const STORE_NAMES = { weighins: ['weigh-in', 'weigh-ins'], calipers: ['caliper test', 'caliper tests'], measures: ['measurement day', 'measurement days'],
+  bp: ['blood pressure reading', 'blood pressure readings'], glucose: ['glucose reading', 'glucose readings'] };
+export const countOf = (n, k) => `${n} ${STORE_NAMES[k][n === 1 ? 0 : 1]}`;
 
 export function backupObject() {
   const data = { settings: { ...S.settings } };
@@ -58,6 +61,8 @@ export function readImport(text) {
   let j;
   try { j = JSON.parse(text); } catch (e) { return { error: 'That file isn\'t JSON — pick a Heilsa backup or an Ironlog JSON export.' }; }
   if (!j || typeof j !== 'object') return { error: 'That file is empty.' };
+  /* Ironlog's photos and clips file (Move to Health, Ironlog 0.102.0): media.js stores it */
+  if (j.app === 'heilsa' && j.kind === 'media') return { kind: 'media', media: j };
   let kind, src, settings = {};
   if (j.app === 'heilsa' && j.data && typeof j.data === 'object') {
     kind = j.source === 'ironlog' || j.from === 'ironlog' ? 'ironlog-move' : 'heilsa';
@@ -103,10 +108,10 @@ export function applyImport(r) {
   return plan;
 }
 export function importSummaryHtml(r) {
-  const plan = importPlan(r), lines = STORES.filter(k => r.recs[k].length).map(k => `<li>${r.recs[k].length} ${esc(STORE_NAMES[k])}${plan[k] < r.recs[k].length ? ` (${plan[k]} new or newer)` : ''}</li>`);
+  const plan = importPlan(r), lines = STORES.filter(k => r.recs[k].length).map(k => `<li>${esc(countOf(r.recs[k].length, k))}${plan[k] < r.recs[k].length ? ` (${plan[k]} new or newer)` : ''}</li>`);
   const from = r.kind === 'heilsa' ? 'a Heilsa backup' : 'Ironlog';
   return `<p style="margin:0 0 8px">From ${from}:</p>${lines.length ? `<ul style="margin:0 0 8px;padding-left:20px">${lines.join('')}</ul>` : '<p class="sub">Nothing Heilsa keeps is in this file.</p>'}
     ${r.checkins ? `<p class="sub" style="margin:0 0 6px">Its ${r.checkins} check-ins stay in Ironlog: Heilsa shows them from the Hub once both apps are connected to Google Drive.</p>` : ''}
     ${r.skipped ? `<p class="sub" style="margin:0 0 6px">${r.skipped} record${r.skipped === 1 ? '' : 's'} couldn't be read and will be left out.</p>` : ''}
-    <p class="sub" style="margin:0">Nothing on this phone is removed. Photos and clips aren't in this file.</p>`;
+    <p class="sub" style="margin:0">Nothing on this phone is removed. Photos and clips aren't in this file: Ironlog's Move to Health saves them as a second file, which you bring in the same way.</p>`;
 }

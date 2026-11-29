@@ -98,6 +98,40 @@ window.smoke = async function smoke() {
     st.S.settings.hubShare = structuredClone(st.DEFAULT_STATE.settings.hubShare);
     return Array.isArray(s.bp) && Array.isArray(s.glucose) && !('bodyweight' in s) && !JSON.stringify(s).includes('made up') || JSON.stringify(Object.keys(s));
   });
+  await t('import summary says 1 caliper test, not tests (H-001)', () => {
+    const r = io.readImport(JSON.stringify({ workouts: [], calipers: [{ id: 'one', date: d(-70), method: 'jp3', sex: 'male', age: 30, mm: { chest: [9], abdomen: [15], thigh: [12] } }] }));
+    const s = io.importSummaryHtml(r).replace(/<[^>]+>/g, ' ');
+    return /1 caliper test\b(?!s)/.test(s) || s.slice(0, 120);
+  });
+  /* Ironlog's Move to Health media file: one made-up 1×1 photo and one fake clip */
+  const media = await import('/js/media.js'), db = await import('/js/db.js');
+  const keepIdx = { p: await db.storeGet('heilsa.photos'), c: await db.storeGet('heilsa.clips') };
+  const png1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const mfile = { app: 'heilsa', kind: 'media', formatVersion: 1, from: 'ironlog', photos: [{ id: 'smk1', date: d(-3), pose: 'side?', w: 1, h: 1, type: 'image/png', data: png1 }, { id: 'bad one', date: 'x', type: 'image/png', data: png1 }],
+    clips: [{ id: 'smkc', date: d(-3), kb: 1, src: 'cam', type: 'video/webm', data: 'GkXfow==' }, { id: 'smkd', date: d(-3), kb: 1, src: 'cam', type: 'video/webm', data: 'GkXfow==' }] };
+  await t('media file: read, stored, not doubled', async () => {
+    const r = io.readImport(JSON.stringify(mfile));
+    if (r.kind !== 'media') return 'not read as media';
+    const plan = await media.mediaPlan(r.media);
+    if (plan.photos.length !== 1 || plan.clips.length !== 1 || plan.bad !== 1) return JSON.stringify([plan.photos.length, plan.clips.length, plan.already, plan.bad]);
+    const res = await media.importMedia(plan);
+    const p = (await media.photoIndex()).find(x => x.id === 'smk1'), blob = await db.idb('readonly', s => s.get('heilsa.photo.smk1'));
+    const again = await media.mediaPlan(r.media);
+    return res.photos === 1 && res.clips === 1 && p && p.pose === 'front' && blob instanceof Blob && blob.size === 70 && !again.photos.length && !again.clips.length
+      || JSON.stringify({ res, p, size: blob && blob.size, again: [again.photos.length, again.clips.length] });
+  });
+  await t('media file opens its sheet', async () => {
+    const f = document.querySelector('#importFile');
+    Object.defineProperty(f, 'files', { configurable: true, value: [new File([JSON.stringify({ ...mfile, photos: [], clips: [] })], 'm.json')] });
+    f.click = () => {};
+    ui.openBringIn(); await f.onchange(); await new Promise(r => setTimeout(r, 100));
+    const ok = /Bring in photos and clips/.test((kit.modalStack[kit.modalStack.length - 1] || {}).textContent || '');
+    delete f.files; delete f.click; kit.closeAllModals();
+    return ok || 'no sheet';
+  });
+  for (const id of ['smk1']) await db.idb('readwrite', s => s.delete('heilsa.photo.' + id));
+  await db.idb('readwrite', s => s.delete('heilsa.clip.smkc'));
+  for (const [k, v] of [['heilsa.photos', keepIdx.p], ['heilsa.clips', keepIdx.c]]) { if (v == null) await db.idb('readwrite', s => s.delete(k)); else await db.idb('readwrite', s => s.put(v, k)); }
   kit.closeAllModals();
   window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
   if (errs.length) results.push({ name: 'no uncaught errors', ok: false, note: errs.slice(0, 5).join(' | ') });
